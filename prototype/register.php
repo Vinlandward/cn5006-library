@@ -1,3 +1,19 @@
+<?php
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim($_POST['username'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $role = $_POST['role'] ?? '';
+    $registrationCode = $_POST['registration_code'] ?? '';
+	
+		if ($username === '' || $password === '') {
+        exit('Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.');
+		}
+	    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        exit('Πληκτρολόγησε μια έγκυρη διεύθυνση email.');
+		}
+	}
+?>
 <!DOCTYPE html>
 <html lang="el">
 <head>
