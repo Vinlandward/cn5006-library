@@ -5,14 +5,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $role = $_POST['role'] ?? '';
     $registrationCode = $_POST['registration_code'] ?? '';
-	
+
 		if ($username === '' || $password === '') {
         exit('Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.');
 		}
-	    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+
+		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         exit('Πληκτρολόγησε μια έγκυρη διεύθυνση email.');
 		}
-	}
+
+		$validMember = ($role === 'member' && $registrationCode === 'MEMB2026');
+		$validLibrarian = ($role === 'librarian' && $registrationCode === 'LIBR2026');
+
+		if (!$validMember && !$validLibrarian) {
+        exit('Ο ειδικός κωδικός εγγραφής δεν αντιστοιχεί στον ρόλο που επέλεξες.');
+		}
+		require_once __DIR__ . '/db.php';
+		    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+
+		$stmt = $db->prepare(
+        'INSERT INTO users (username, email, password_hash, role_id)
+         SELECT ?, ?, ?, role_id
+         FROM roles
+         WHERE role_name = ?'
+		);
+		$stmt->bind_param('ssss', $username, $email, $passwordHash, $role);
+
+		try {
+        $stmt->execute();
+		} catch (mysqli_sql_exception $error) {
+        if ($error->getCode() === 1062) {
+            exit('Το όνομα χρήστη ή το email χρησιμοποιείται ήδη.');
+        }
+        exit('Η εγγραφή δεν ολοκληρώθηκε λόγω σφάλματος στη βάση.');
+		}
+
+		if ($stmt->affected_rows === 1) {
+        exit('Η εγγραφή ολοκληρώθηκε επιτυχώς.');
+		}
+
+		exit('Δεν βρέθηκε ο επιλεγμένος ρόλος στη βάση.');
+}
 ?>
 <!DOCTYPE html>
 <html lang="el">
