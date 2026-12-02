@@ -14,3 +14,17 @@ main {
     padding: 20px;
 }
 .error { color: #b00020; }
+
+/* Οι φωτογραφίες: σταθερό πλάτος, αλλά ποτέ πιο φαρδιές από την οθόνη (για κινητό) */
+.gallery img {
+    width: 300px;
+    max-width: 100%;
+    height: auto;
+    vertical-align: top;
+}
+
+/* Η γραμμή με τους φωτογράφους, μικρά γκρι γράμματα */
+.credits {
+    font-size: 0.8em;
+    color: #666;
+}
