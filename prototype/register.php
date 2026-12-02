@@ -9,6 +9,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 		if ($username === '' || $password === '') {
         exit('Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.');
 		}
+		
+		// Μήκος username 3–20 (το mb_strlen μετράει σωστά και τα ελληνικά γράμματα)
+		if (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
+        exit('Το όνομα χρήστη πρέπει να έχει από 3 έως 20 χαρακτήρες.');
+		}
+
+		// Συνθηματικό τουλάχιστον 8 χαρακτήρες (όπως στο ebook της ενότητας 4)
+		if (strlen($password) < 8) {
+        exit('Το συνθηματικό πρέπει να έχει τουλάχιστον 8 χαρακτήρες.');
+		}
 
 		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         exit('Πληκτρολόγησε μια έγκυρη διεύθυνση email.');
