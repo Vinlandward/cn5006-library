@@ -61,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </header>
 
     <main>
-	<form method="post" action="register.php">
+		<p id="formError" class="error"></p>
+		<form id="registerForm" method="post" action="register.php">
     <p>
         <label for="username">Όνομα χρήστη</label><br>
         <input type="text" id="username" name="username" required>
@@ -95,5 +96,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 	</form>
         <a href="index.php">Επιστροφή στην αρχική</a>
     </main>
+	    <script src="js/validation.js"></script>
 </body>
 </html>
