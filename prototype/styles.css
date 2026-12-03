@@ -39,3 +39,17 @@ main {
 #map {
     height: 300px;
 }
+
+
+/* Κινητό: οθόνες έως 600px (ebook 10, Media Queries) */
+@media screen and (max-width: 600px) {
+    /* Το περιεχόμενο πιάνει όλο το πλάτος, με λίγο κενό */
+    main {
+        width: auto;
+        padding: 10px;
+    }
+    /* Οι φωτογραφίες: ύψος όσο βγει, για να μην παραμορφώνονται */
+    .gallery img {
+        height: auto;
+    }
+}
