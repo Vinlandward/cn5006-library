@@ -29,11 +29,6 @@ main {
     text-align: center;
 }
 
-/* Φωτογραφίες και γραμμή φωτογράφων στη μέση */
-.gallery {
-    text-align: center;
-}
-
 /* Η γραμμή με τους φωτογράφους, μικρά γκρι γράμματα */
 .credits {
     font-size: 0.8em;
