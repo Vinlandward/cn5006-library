@@ -1,60 +1,74 @@
 <?php
+/**
+ * register.php
+ * Το register.php είναι η σελίδα εγγραφής νέου χρήστη (μέλος ή βιβλιοθηκονόμος).
+ * Ελέγχει τα στοιχεία στον server, κάνει hash το συνθηματικό και τα αποθηκεύει στη βάση.
+ */
+
+// Εδώ κρατάω το μήνυμα λάθους και το μήνυμα επιτυχίας, για να τα δείξω πάνω από τη φόρμα
+$error = '';
+$success = '';
+
+// Ο κώδικας τρέχει μόνο όταν πατηθεί το κουμπί Εγγραφή (η φόρμα στέλνει με POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Παίρνω τα πεδία της φόρμας (το ?? δίνει κενό αν λείπει κάποιο πεδίο, το trim σβήνει τα κενά στις άκρες)
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
     $role = $_POST['role'] ?? '';
-    $registrationCode = $_POST['registration_code'] ?? '';
+    $registrationCode = trim($_POST['registration_code'] ?? '');
 
-		if ($username === '' || $password === '') {
-        exit('Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.');
-		}
-		
-		// Μήκος username 3–20 (το mb_strlen μετράει σωστά και τα ελληνικά γράμματα)
-		if (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
-        exit('Το όνομα χρήστη πρέπει να έχει από 3 έως 20 χαρακτήρες.');
-		}
+    // Ο κωδικός εγγραφής πρέπει να ταιριάζει με τον ρόλο (=== για ακριβή σύγκριση)
+    $validMember = ($role === 'member' && $registrationCode === 'MEMB2026');
+    $validLibrarian = ($role === 'librarian' && $registrationCode === 'LIBR2026');
 
-		// Συνθηματικό τουλάχιστον 8 χαρακτήρες (όπως στο ebook της ενότητας 4)
-		if (strlen($password) < 8) {
-        exit('Το συνθηματικό πρέπει να έχει τουλάχιστον 8 χαρακτήρες.');
-		}
+    // Έλεγχοι στον server ένας-ένας: ο πρώτος που αποτυγχάνει γράφει το μήνυμα λάθους
+    if ($username === '' || $password === '') {
+        $error = 'Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.';
+    } elseif (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
+        // mb_strlen γιατί μετράει σωστά και τα ελληνικά γράμματα (το strlen μετράει bytes)
+        $error = 'Το όνομα χρήστη πρέπει να έχει από 3 έως 20 χαρακτήρες.';
+    } elseif (mb_strlen($password) < 8) {
+        $error = 'Το συνθηματικό πρέπει να έχει τουλάχιστον 8 χαρακτήρες.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Πληκτρολόγησε μια έγκυρη διεύθυνση email.';
+    } elseif (!$validMember && !$validLibrarian) {
+        $error = 'Ο ειδικός κωδικός εγγραφής δεν αντιστοιχεί στον ρόλο που επέλεξες.';
+    } else {
+        // Όλοι οι έλεγχοι πέρασαν: συνδέομαι με τη βάση
+        require_once __DIR__ . '/db.php';
 
-		if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        exit('Πληκτρολόγησε μια έγκυρη διεύθυνση email.');
-		}
+        // Κάνω hash το συνθηματικό, ώστε στη βάση να μη φαίνεται ποτέ το πραγματικό
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-		$validMember = ($role === 'member' && $registrationCode === 'MEMB2026');
-		$validLibrarian = ($role === 'librarian' && $registrationCode === 'LIBR2026');
+        // Αποθηκεύω τον χρήστη με prepared statement (προστασία από SQL injection)·
+        // το role_id το βρίσκω από τον πίνακα roles με βάση το όνομα του ρόλου
+        $stmt = $db->prepare(
+            'INSERT INTO users (username, email, password_hash, role_id)
+             SELECT ?, ?, ?, role_id
+             FROM roles
+             WHERE role_name = ?'
+        );
+        $stmt->bind_param('ssss', $username, $email, $passwordHash, $role);
 
-		if (!$validMember && !$validLibrarian) {
-        exit('Ο ειδικός κωδικός εγγραφής δεν αντιστοιχεί στον ρόλο που επέλεξες.');
-		}
-		require_once __DIR__ . '/db.php';
-		    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        try {
+            $stmt->execute();
 
-		$stmt = $db->prepare(
-        'INSERT INTO users (username, email, password_hash, role_id)
-         SELECT ?, ?, ?, role_id
-         FROM roles
-         WHERE role_name = ?'
-		);
-		$stmt->bind_param('ssss', $username, $email, $passwordHash, $role);
-
-		try {
-        $stmt->execute();
-		} catch (mysqli_sql_exception $error) {
-        if ($error->getCode() === 1062) {
-            exit('Το όνομα χρήστη ή το email χρησιμοποιείται ήδη.');
+            // Αν μπήκε 1 γραμμή στη βάση, η εγγραφή πέτυχε
+            if ($stmt->affected_rows === 1) {
+                $success = 'Η εγγραφή ολοκληρώθηκε επιτυχώς!';
+            } else {
+                $error = 'Δεν βρέθηκε ο επιλεγμένος ρόλος στη βάση.';
+            }
+        } catch (mysqli_sql_exception $e) {
+            // 1062 = το username ή το email υπάρχει ήδη (UNIQUE στη βάση)
+            if ($e->getCode() === 1062) {
+                $error = 'Το όνομα χρήστη ή το email χρησιμοποιείται ήδη.';
+            } else {
+                $error = 'Η εγγραφή δεν ολοκληρώθηκε λόγω σφάλματος στη βάση.';
+            }
         }
-        exit('Η εγγραφή δεν ολοκληρώθηκε λόγω σφάλματος στη βάση.');
-		}
-
-		if ($stmt->affected_rows === 1) {
-        exit('Η εγγραφή ολοκληρώθηκε επιτυχώς.');
-		}
-
-		exit('Δεν βρέθηκε ο επιλεγμένος ρόλος στη βάση.');
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -71,41 +85,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </header>
 
     <main>
-		<p id="formError" class="error"></p>
-		<form id="registerForm" method="post" action="register.php">
-    <p>
-        <label for="username">Όνομα χρήστη</label><br>
-        <input type="text" id="username" name="username" required>
-    </p>
+        <!-- Τα μηνύματα της PHP: λάθος με κόκκινο ή επιτυχία με link για Σύνδεση -->
+        <?php if ($error !== ''): ?>
+            <p class="error"><?php echo htmlspecialchars($error); ?></p>
+        <?php endif; ?>
+        <?php if ($success !== ''): ?>
+            <p><?php echo htmlspecialchars($success); ?> <a href="login.php">Σύνδεση</a></p>
+        <?php endif; ?>
 
-    <p>
-        <label for="email">Email</label><br>
-        <input type="email" id="email" name="email" required>
-    </p>
+        <!-- Εδώ το validation.js γράφει τα λάθη που βρίσκει στον browser -->
+        <p id="formError" class="error"></p>
 
-    <p>
-        <label for="password">Συνθηματικό</label><br>
-        <input type="password" id="password" name="password" required>
-    </p>
+        <form id="registerForm" method="post" action="register.php">
+            <p>
+                <label for="username">Όνομα χρήστη</label><br>
+                <input type="text" id="username" name="username" required>
+            </p>
 
-    <p>
-        <label for="role">Ρόλος</label><br>
-        <select id="role" name="role" required>
-            <option value="">Επίλεξε ρόλο</option>
-            <option value="member">Μέλος</option>
-            <option value="librarian">Βιβλιοθηκονόμος</option>
-        </select>
-    </p>
+            <p>
+                <label for="email">Email</label><br>
+                <input type="email" id="email" name="email" required>
+            </p>
 
-    <p>
-        <label for="registration_code">Ειδικός κωδικός εγγραφής</label><br>
-        <input type="password" id="registration_code" name="registration_code" required>
-    </p>
+            <p>
+                <label for="password">Συνθηματικό</label><br>
+                <input type="password" id="password" name="password" required>
+            </p>
 
-    <button type="submit">Εγγραφή</button>
-	</form>
-        <a href="index.php">Επιστροφή στην αρχική</a>
+            <p>
+                <label for="role">Ρόλος</label><br>
+                <select id="role" name="role" required>
+                    <option value="">Επίλεξε ρόλο</option>
+                    <option value="member">Μέλος</option>
+                    <option value="librarian">Βιβλιοθηκονόμος</option>
+                </select>
+            </p>
+
+            <p>
+                <label for="registration_code">Ειδικός κωδικός εγγραφής</label><br>
+                <input type="password" id="registration_code" name="registration_code" required>
+            </p>
+
+            <button type="submit">Εγγραφή</button>
+        </form>
+
+        <p><a href="index.php">Επιστροφή στην αρχική</a></p>
     </main>
-	    <script src="js/validation.js"></script>
+    <!-- Ο έλεγχος της φόρμας στον browser (JavaScript) -->
+    <script src="js/validation.js"></script>
 </body>
 </html>
