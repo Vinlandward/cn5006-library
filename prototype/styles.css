@@ -48,6 +48,19 @@ main {
     color: #666;
 }
 
+/* Πεδία, κουμπιά και links του μενού τουλάχιστον 44px, για να πατιούνται εύκολα με το δάχτυλο */
+input,
+select,
+button {
+    min-height: 44px;
+}
+
+nav a {
+    display: inline-block;
+    min-height: 44px;
+    line-height: 44px;
+}
+
 /* Ο χάρτης χρειάζεται ύψος, αλλιώς δεν φαίνεται καθόλου */
 #map {
     height: 300px;

@@ -5,22 +5,34 @@
  * Ελέγχει τα στοιχεία στον server, κάνει hash το συνθηματικό και τα αποθηκεύει στη βάση.
  */
 
+// Φωνάζω το auth.php για το session και το CSRF token
+require_once __DIR__ . '/includes/auth.php';
+
 // Εδώ κρατάω το μήνυμα λάθους και το μήνυμα επιτυχίας, για να τα δείξω πάνω από τη φόρμα
 $error = '';
 $success = '';
 
+// Κρατάω ό,τι έγραψε ο χρήστης, ώστε μετά από λάθος να μη χρειάζεται να τα ξαναγράψει (όχι τα συνθηματικά)
+$username = '';
+$email = '';
+$role = '';
+
 // Ο κώδικας τρέχει μόνο όταν πατηθεί το κουμπί Εγγραφή (η φόρμα στέλνει με POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Πρώτα ελέγχω το CSRF token (αν λείπει ή είναι λάθος, η σελίδα σταματά με 400)
+    csrf_check();
+
     // Παίρνω τα πεδία της φόρμας (το ?? δίνει κενό αν λείπει κάποιο πεδίο, το trim σβήνει τα κενά στις άκρες)
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
+    $passwordConfirm = $_POST['password_confirm'] ?? '';
     $role = $_POST['role'] ?? '';
     $registrationCode = trim($_POST['registration_code'] ?? '');
 
-    // Ο κωδικός εγγραφής πρέπει να ταιριάζει με τον ρόλο (=== για ακριβή σύγκριση)
-    $validMember = ($role === 'member' && $registrationCode === 'MEMB2026');
-    $validLibrarian = ($role === 'librarian' && $registrationCode === 'LIBR2026');
+    // Ο κωδικός εγγραφής πρέπει να ταιριάζει με τον ρόλο· το hash_equals συγκρίνει μυστικούς κωδικούς με ασφάλεια
+    $validMember = ($role === 'member' && hash_equals('MEMB2026', $registrationCode));
+    $validLibrarian = ($role === 'librarian' && hash_equals('LIBR2026', $registrationCode));
 
     // Έλεγχοι στον server ένας-ένας: ο πρώτος που αποτυγχάνει γράφει το μήνυμα λάθους
     if ($username === '' || $password === '') {
@@ -30,6 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Το όνομα χρήστη πρέπει να έχει από 3 έως 20 χαρακτήρες.';
     } elseif (mb_strlen($password) < 8) {
         $error = 'Το συνθηματικό πρέπει να έχει τουλάχιστον 8 χαρακτήρες.';
+    } elseif ($password !== $passwordConfirm) {
+        $error = 'Τα δύο συνθηματικά δεν είναι ίδια.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Πληκτρολόγησε μια έγκυρη διεύθυνση email.';
     } elseif (!$validMember && !$validLibrarian) {
@@ -57,6 +71,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Αν μπήκε 1 γραμμή στη βάση, η εγγραφή πέτυχε
             if ($stmt->affected_rows === 1) {
                 $success = 'Η εγγραφή ολοκληρώθηκε επιτυχώς!';
+                // Η εγγραφή πέτυχε, οπότε αδειάζω τη φόρμα
+                $username = '';
+                $email = '';
+                $role = '';
             } else {
                 $error = 'Δεν βρέθηκε ο επιλεγμένος ρόλος στη βάση.';
             }
@@ -96,15 +114,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- Εδώ το validation.js γράφει τα λάθη που βρίσκει στον browser -->
         <p id="formError" class="error"></p>
 
-        <form id="registerForm" method="post" action="register.php">
+        <!-- novalidate: κλείνει τα μηνύματα του browser, ώστε να φαίνονται τα δικά μας από το validation.js -->
+        <form id="registerForm" method="post" action="register.php" novalidate>
+            <!-- Κρυφό πεδίο με το CSRF token -->
+            <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
             <p>
                 <label for="username">Όνομα χρήστη</label><br>
-                <input type="text" id="username" name="username" required>
+                <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($username); ?>" required>
             </p>
 
             <p>
                 <label for="email">Email</label><br>
-                <input type="email" id="email" name="email" required>
+                <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email); ?>" required>
             </p>
 
             <p>
@@ -113,11 +134,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </p>
 
             <p>
+                <label for="password_confirm">Επιβεβαίωση συνθηματικού</label><br>
+                <input type="password" id="password_confirm" name="password_confirm" required>
+            </p>
+
+            <p>
                 <label for="role">Ρόλος</label><br>
                 <select id="role" name="role" required>
                     <option value="">Επίλεξε ρόλο</option>
-                    <option value="member">Μέλος</option>
-                    <option value="librarian">Βιβλιοθηκονόμος</option>
+                    <option value="member" <?php echo $role === 'member' ? 'selected' : ''; ?>>Μέλος</option>
+                    <option value="librarian" <?php echo $role === 'librarian' ? 'selected' : ''; ?>>Βιβλιοθηκονόμος</option>
                 </select>
             </p>
 

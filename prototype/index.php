@@ -4,6 +4,10 @@
  * Είναι η αρχική σελίδα, δημόσια (τη βλέπει ο καθένας χωρίς login).
  * Έχει τις 2 φωτογραφίες, τον χάρτη και τα links για Εγγραφή και Σύνδεση.
  */
+
+// Οι συντεταγμένες της βιβλιοθήκης είναι στον server και περνάνε στον χάρτη μέσα από το HTML
+const LIBRARY_LAT = 35.155165;
+const LIBRARY_LNG = 33.395805;
 ?>
 <!DOCTYPE html>
 <html lang="el">
@@ -51,25 +55,15 @@
         <!-- Εδώ είναι ο χώρος που θα εμφανιστεί ο χάρτης -->
         <section>
             <h2>Πού θα μας βρείτε</h2>
-            <div id="map"></div>
+            <div id="map" data-lat="<?php echo LIBRARY_LAT; ?>" data-lng="<?php echo LIBRARY_LNG; ?>"></div>
         </section>
     </main>
 
     <!-- Το link φέρνει τον κώδικα JavaScript του Leaflet, δηλαδή το πρόγραμμα που ζωγραφίζει τον χάρτη -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script>
-        // Εδώ βάζουμε τις ακριβείς συντεταγμένες του χάρτη ώστε να μας δείξει ένα σημείο και να έχει zoom 16
-        const map = L.map('map').setView([35.155165, 33.395805], 16);
 
-        // Εδώ φέρνουμε τις εικόνες του χάρτη από το OpenStreetMap μαζί με το © που ζητάει η άδεια
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map);
-
-        // Αυτή η γραμμή είναι η πινέζα στον χάρτη
-        L.marker([35.155165, 33.395805]).addTo(map).bindPopup('Δημοτική Βιβλιοθήκη');
-    </script>
+    <!-- Ο δικός μας κώδικας του χάρτη -->
+    <script src="js/map.js"></script>
 </body>
 </html>
