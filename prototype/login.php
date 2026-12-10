@@ -6,8 +6,8 @@
  * και στέλνει τον χρήστη στο dashboard.
  */
 
-// Φωνάζω το auth.php, ώστε να ξεκινήσει το session με τις ίδιες ρυθμίσεις (httponly) όπως σε όλες τις σελίδες
-require_once __DIR__ . '/includes/auth.php';
+// Φωνάζω το bootstrap.php, ώστε να φορτωθούν οι κλάσεις και να ξεκινήσει το session
+require_once __DIR__ . '/includes/bootstrap.php';
 
 // Εδώ κρατάω το μήνυμα λάθους, για να το δείξω πάνω από τη φόρμα
 $error = '';
@@ -18,38 +18,16 @@ $email = '';
 // Ο κώδικας τρέχει μόνο όταν πατηθεί το κουμπί Σύνδεση (η φόρμα στέλνει με POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Πρώτα ελέγχω το CSRF token (αν λείπει ή είναι λάθος, η σελίδα σταματά με 400)
-    csrf_check();
+    Auth::checkCsrf();
 
-    // Παίρνω το email και το συνθηματικό από τη φόρμα (το ?? δίνει κενό αν λείπει κάποιο πεδίο)
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // Έλεγχος στον server: το email πρέπει να είναι σωστό και το συνθηματικό όχι κενό
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-        $error = 'Συμπλήρωσε έγκυρο email και συνθηματικό.';
-    } else {
-        require_once __DIR__ . '/db.php';
+    // Πρώτα ο έλεγχος της φόρμας, μετά η σύνδεση
+    $error = Validator::login($email, $password);
 
-        // Βρίσκω τον χρήστη με αυτό το email· με prepared statement για προστασία από SQL injection
-        $stmt = $db->prepare(
-            'SELECT user_id, username, password_hash, role_id
-             FROM users
-             WHERE email = ?'
-        );
-        $stmt->bind_param('s', $email);
-        $stmt->execute();
-        $user = $stmt->get_result()->fetch_assoc();
-
-        // Ελέγχω το συνθηματικό με password_verify (συγκρίνει με το hash της βάσης, ποτέ με ==)
-        if ($user && password_verify($password, $user['password_hash'])) {
-            // Νέο αναγνωριστικό session μετά το login, για προστασία από session fixation
-            session_regenerate_id(true);
-
-            // Βάζω στο session τα 3 στοιχεία που ζητάει η εκφώνηση: user_id, username, role_id
-            $_SESSION['user_id'] = (int) $user['user_id'];
-            $_SESSION['username'] = $user['username'];
-            $_SESSION['role_id'] = (int) $user['role_id'];
-
+    if ($error === '') {
+        if (Auth::login($email, $password)) {
             header('Location: dashboard.php');
             exit;
         }
@@ -84,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- novalidate: κλείνει τα μηνύματα του browser, ώστε να φαίνονται τα δικά μας από το validation.js -->
         <form id="loginForm" method="post" action="login.php" novalidate>
             <!-- Κρυφό πεδίο με το CSRF token -->
-            <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
+            <input type="hidden" name="csrf_token" value="<?php echo Auth::csrfToken(); ?>">
             <p>
                 <label for="email">Email</label><br>
                 <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($email); ?>" required>

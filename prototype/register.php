@@ -5,8 +5,8 @@
  * Ελέγχει τα στοιχεία στον server, κάνει hash το συνθηματικό και τα αποθηκεύει στη βάση.
  */
 
-// Φωνάζω το auth.php για το session και το CSRF token
-require_once __DIR__ . '/includes/auth.php';
+// Φωνάζω το bootstrap.php, ώστε να φορτωθούν οι κλάσεις και να ξεκινήσει το session
+require_once __DIR__ . '/includes/bootstrap.php';
 
 // Εδώ κρατάω το μήνυμα λάθους και το μήνυμα επιτυχίας, για να τα δείξω πάνω από τη φόρμα
 $error = '';
@@ -20,7 +20,7 @@ $role = '';
 // Ο κώδικας τρέχει μόνο όταν πατηθεί το κουμπί Εγγραφή (η φόρμα στέλνει με POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Πρώτα ελέγχω το CSRF token (αν λείπει ή είναι λάθος, η σελίδα σταματά με 400)
-    csrf_check();
+    Auth::checkCsrf();
 
     // Παίρνω τα πεδία της φόρμας (το ?? δίνει κενό αν λείπει κάποιο πεδίο, το trim σβήνει τα κενά στις άκρες)
     $username = trim($_POST['username'] ?? '');
@@ -30,62 +30,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'] ?? '';
     $registrationCode = trim($_POST['registration_code'] ?? '');
 
-    // Ο κωδικός εγγραφής πρέπει να ταιριάζει με τον ρόλο· το hash_equals συγκρίνει μυστικούς κωδικούς με ασφάλεια
-    $validMember = ($role === 'member' && hash_equals('MEMB2026', $registrationCode));
-    $validLibrarian = ($role === 'librarian' && hash_equals('LIBR2026', $registrationCode));
+    // Πρώτα οι έλεγχοι της φόρμας (Validator), μετά η αποθήκευση στη βάση (Auth)
+    $error = Validator::registration($username, $email, $password, $passwordConfirm, $role, $registrationCode);
 
-    // Έλεγχοι στον server ένας-ένας: ο πρώτος που αποτυγχάνει γράφει το μήνυμα λάθους
-    if ($username === '' || $password === '') {
-        $error = 'Συμπλήρωσε το όνομα χρήστη και το συνθηματικό.';
-    } elseif (mb_strlen($username) < 3 || mb_strlen($username) > 20) {
-        // mb_strlen γιατί μετράει σωστά και τα ελληνικά γράμματα (το strlen μετράει bytes)
-        $error = 'Το όνομα χρήστη πρέπει να έχει από 3 έως 20 χαρακτήρες.';
-    } elseif (mb_strlen($password) < 8) {
-        $error = 'Το συνθηματικό πρέπει να έχει τουλάχιστον 8 χαρακτήρες.';
-    } elseif ($password !== $passwordConfirm) {
-        $error = 'Τα δύο συνθηματικά δεν είναι ίδια.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Πληκτρολόγησε μια έγκυρη διεύθυνση email.';
-    } elseif (!$validMember && !$validLibrarian) {
-        $error = 'Ο ειδικός κωδικός εγγραφής δεν αντιστοιχεί στον ρόλο που επέλεξες.';
-    } else {
-        // Όλοι οι έλεγχοι πέρασαν: συνδέομαι με τη βάση
-        require_once __DIR__ . '/db.php';
+    if ($error === '') {
+        $error = Auth::register($username, $email, $password, $role);
+    }
 
-        // Κάνω hash το συνθηματικό, ώστε στη βάση να μη φαίνεται ποτέ το πραγματικό
-        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-
-        // Αποθηκεύω τον χρήστη με prepared statement (προστασία από SQL injection)·
-        // το role_id το βρίσκω από τον πίνακα roles με βάση το όνομα του ρόλου
-        $stmt = $db->prepare(
-            'INSERT INTO users (username, email, password_hash, role_id)
-             SELECT ?, ?, ?, role_id
-             FROM roles
-             WHERE role_name = ?'
-        );
-        $stmt->bind_param('ssss', $username, $email, $passwordHash, $role);
-
-        try {
-            $stmt->execute();
-
-            // Αν μπήκε 1 γραμμή στη βάση, η εγγραφή πέτυχε
-            if ($stmt->affected_rows === 1) {
-                $success = 'Η εγγραφή ολοκληρώθηκε επιτυχώς!';
-                // Η εγγραφή πέτυχε, οπότε αδειάζω τη φόρμα
-                $username = '';
-                $email = '';
-                $role = '';
-            } else {
-                $error = 'Δεν βρέθηκε ο επιλεγμένος ρόλος στη βάση.';
-            }
-        } catch (mysqli_sql_exception $e) {
-            // 1062 = το username ή το email υπάρχει ήδη (UNIQUE στη βάση)
-            if ($e->getCode() === 1062) {
-                $error = 'Το όνομα χρήστη ή το email χρησιμοποιείται ήδη.';
-            } else {
-                $error = 'Η εγγραφή δεν ολοκληρώθηκε λόγω σφάλματος στη βάση.';
-            }
-        }
+    if ($error === '') {
+        $success = 'Η εγγραφή ολοκληρώθηκε επιτυχώς!';
+        // Η εγγραφή πέτυχε, οπότε αδειάζω τη φόρμα
+        $username = '';
+        $email = '';
+        $role = '';
     }
 }
 ?>
@@ -117,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <!-- novalidate: κλείνει τα μηνύματα του browser, ώστε να φαίνονται τα δικά μας από το validation.js -->
         <form id="registerForm" method="post" action="register.php" novalidate>
             <!-- Κρυφό πεδίο με το CSRF token -->
-            <input type="hidden" name="csrf_token" value="<?php echo csrf_token(); ?>">
+            <input type="hidden" name="csrf_token" value="<?php echo Auth::csrfToken(); ?>">
             <p>
                 <label for="username">Όνομα χρήστη</label><br>
                 <input type="text" id="username" name="username" value="<?php echo htmlspecialchars($username); ?>" required>

@@ -5,11 +5,11 @@
  * Τώρα είναι κενή σελίδα, αλλά θα χρησιμοποιηθεί στη συνέχεια της εργασίας (Μέρος Β).
  */
 
-// Καλώ το auth.php ώστε να ξεκινήσει το session και να μπορώ να χρησιμοποιήσω το require_role()
-require_once __DIR__ . '/includes/auth.php';
+// Φωνάζω το bootstrap.php, ώστε να φορτωθούν οι κλάσεις και να ξεκινήσει το session
+require_once __DIR__ . '/includes/bootstrap.php';
 
 // Εδώ μπαίνει μόνο ο σωστός ρόλος· αν δεν έχει κάνει login πάει στη σύνδεση, αν έχει άλλο ρόλο βλέπει «Forbidden Action»
-require_role(ROLE_LIBRARIAN);
+Auth::requireRole(Auth::ROLE_LIBRARIAN);
 
 // Βάζω τον τίτλο της σελίδας πριν φωνάξω το header.php, γιατί το header τον χρειάζεται
 $pageTitle = 'Επιστροφές';

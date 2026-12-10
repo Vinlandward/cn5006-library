@@ -27,13 +27,13 @@
 <?php
 // Εδώ φτιάχνω το μενού ανάλογα με τον ρόλο: το μέλος βλέπει τα δικά του links, ο βιβλιοθηκονόμος τα δικά του
 switch ($_SESSION['role_id']) {
-    case ROLE_MEMBER:
+    case Auth::ROLE_MEMBER:
         echo '<li><a href="member_catalog.php">Κατάλογος βιβλίων</a></li>';
         echo '<li><a href="member_reservations.php">Οι κρατήσεις μου</a></li>';
         echo '<li><a href="member_loans.php">Οι δανεισμοί μου</a></li>';
         echo '<li><a href="member_history.php">Ιστορικό</a></li>';
         break;
-    case ROLE_LIBRARIAN:
+    case Auth::ROLE_LIBRARIAN:
         echo '<li><a href="librarian_books.php">Διαχείριση βιβλίων</a></li>';
         echo '<li><a href="librarian_reservations.php">Κρατήσεις μελών</a></li>';
         echo '<li><a href="librarian_loans.php">Δανεισμοί</a></li>';
