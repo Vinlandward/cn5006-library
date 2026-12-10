@@ -134,7 +134,7 @@ class Auth
 
     /**
      * Ελέγχει αν ο συνδεδεμένος χρήστης έχει τον ρόλο που ζητάει η σελίδα.
-     * Αν όχι, δείχνει «Forbidden Action» (403) και σταματά τη σελίδα.
+     * Αν όχι, δείχνει «Forbidden Action» (403) μέσα στο κανονικό layout (με το μενού του) και σταματά τη σελίδα.
      *
      * @param int $roleId ο ρόλος που επιτρέπεται (Auth::ROLE_MEMBER ή Auth::ROLE_LIBRARIAN)
      * @return void
@@ -144,7 +144,15 @@ class Auth
         self::requireLogin();
 
         if ($_SESSION['role_id'] !== $roleId) {
-            self::errorPage(403, 'Forbidden Action', 'Δεν έχεις δικαίωμα πρόσβασης σε αυτή τη σελίδα.', 'dashboard.php', 'Επιστροφή στο dashboard');
+            http_response_code(403); // 403 = Forbidden
+
+            // Ο τίτλος για το header.php, που φτιάχνει το πάνω μέρος και το μενού του χρήστη
+            $pageTitle = 'Forbidden Action';
+            require __DIR__ . '/header.php';
+            echo '<p class="error">Forbidden Action: δεν έχεις δικαίωμα πρόσβασης σε αυτή τη σελίδα.</p>';
+            require __DIR__ . '/footer.php';
+
+            exit; // σταματάει τη σελίδα, για να μην εκτελεστεί τίποτα από αυτή
         }
     }
 
@@ -178,7 +186,8 @@ class Auth
     }
 
     /**
-     * Δείχνει μια σελίδα σφάλματος και σταματά. Τη χρησιμοποιούν το 403 και το 400, για να μη γράφω το ίδιο HTML δύο φορές.
+     * Δείχνει μια απλή σελίδα σφάλματος και σταματά (τη χρησιμοποιεί το 400 του CSRF,
+     * όπου ο χρήστης μπορεί να μην έχει συνδεθεί, άρα δεν υπάρχει μενού να δείξω).
      *
      * @param int    $code     ο κωδικός HTTP (π.χ. 403)
      * @param string $title    ο τίτλος της σελίδας
